@@ -9,7 +9,8 @@ The app contains DXMT's own build of commit 0060b56d with this change made in th
 x86_64 d3d11.dll by make_app.sh (building DXMT needs Xcode's Metal compiler): the wait is
 compiled to one SleepConditionVariableSRW() with the timeout as a constant, INFINITE there and
 100 ms here. The worker looks at its conditions again after each wait, so waking up for
-nothing is harmless. This is the same change in the source. (Setting "destroyed" with the
+nothing is harmless. The i386 d3d11.dll is as it was: Altium Designer is a 64-bit program.
+This is the same change in the source. (Setting "destroyed" with the
 mutex held would be the fix to make in DXMT itself.)
 
 Checked by probes/d3d11_churn_probe.c.

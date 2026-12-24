@@ -78,6 +78,10 @@ if [ "$windows" = 1 ]; then
   fi
   ln -sfn "$ALTIUM_LAUNCHER_HOME/prefix" "$BUILDROOT/prefixes/selftest"
   "$E" display 2 >/dev/null
+  # edge_resize_test.sh reads the scale from user.reg, which Wine writes every half minute
+  for _ in $(seq 1 45); do
+    grep -q '^"RetinaMode"="y"' "$ALTIUM_LAUNCHER_HOME/prefix/user.reg" && break; sleep 1
+  done
   # focus moves to the Finder and back while the probe polls keys (patch 31)
   check "no window messages inside GetAsyncKeyState (patch 31)" "messages inside GetAsyncKeyState: 0 " /bin/sh -c "
     ( cd '$P' && WINE_MAC_TEST_MOUSE='$BUILDROOT/gaks-mouse.txt' '$E' run 'C:\\probes\\gaks_probe.exe' 12 > '$BUILDROOT/gaks.out' 2>&1 & )

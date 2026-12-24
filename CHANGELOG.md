@@ -8,7 +8,8 @@ Build of the jsc-vesoma fork, on top of 1.1.3.
 
 ### Fixed
 
-- **Altium stayed at its splash screen** ("Starting GUI manager") in about one start of seven: DXMT
+- **Altium stayed at its splash screen** ("Starting GUI manager") now and then (1 of 7 starts
+  in a test, with 1.1.2 as well; none of 25 since): DXMT
   could miss the wake-up that ends the worker threads of a Direct3D device dropped as soon as it
   was made (`packaging/dxmt-lost-wakeup.patch`).
 - **Altium Designer Agile**: its folder and registry key are called "Altium Designer Agile {GUID}",

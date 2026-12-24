@@ -1691,8 +1691,12 @@ device it drops; the worker sleeps in `task_scheduler::worker_func`. `~task_sche
 and notifies without the mutex, so the wake-up can be lost. A Chromium thread that waits for a
 reply to WM_PARENTNOTIFY in the same picture is a consequence. `d3d11_churn_probe` hangs after 130 to
 580 devices with DXMT as it is. With the worker's timeout at 100 ms instead of INFINITE: 24,000
-devices without a hang. The stuck start of 24 Dec above was at the main window, so it may be
-another one.
+devices without a hang. In Altium itself 25 of 25 starts with the
+finished app reached the main window. The stuck start of 24 Dec above was at the main window, so
+it may be another one.
+
+Then a schematic and a board from Altium's examples (Bluetooth Sentinel): zoom 28 and 51 frames a
+second, pan 51 and 49, 3D orbit 46, four rounds of tab switches, normal exit, nothing in the log.
 
 **Known and left:** closing a document can still show a short black flash (patch 43 ends its
 lingering when the window is destroyed); a 17th simultaneous window painted by another process
