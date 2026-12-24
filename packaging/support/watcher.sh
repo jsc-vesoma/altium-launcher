@@ -28,7 +28,15 @@ crashed() {
 }
 
 engine="$(dirname "$0")/engine.sh"
-if /bin/bash "$engine" installing 2>/dev/null; then
+installing() {   # the installer may only appear a moment after Altium has gone
+  local i
+  for i in 1 2 3; do
+    /bin/bash "$engine" installing 2>/dev/null && return 0
+    [ "$i" = 3 ] || /bin/sleep 2
+  done
+  return 1
+}
+if installing; then
   /bin/bash "$engine" installed >/dev/null 2>&1
   next="$(/usr/bin/pgrep -i -f "$running" | /usr/bin/head -1)"
   [ -z "$next" ] || exec /bin/bash "$0" "$next" "$wineserver" "$running" "$log"

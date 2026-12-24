@@ -428,8 +428,8 @@ final class Model: ObservableObject {
         NSRunningApplication.runningApplications(withBundleIdentifier: "io.github.ali3fx.altium-launcher.altium").first?.activate()
     }
 
-    /// The newest AltiumDesignerSetup….exe in Downloads or on the Desktop (finished
-    /// downloads only: browsers give partial ones another extension).
+    /// The newest AltiumDesignerSetup….exe or AltiumDesignerAgileSetup….exe in Downloads or
+    /// on the Desktop (finished downloads only: browsers give partial ones another extension).
     nonisolated static func findInstaller() -> URL? {
         let fm = FileManager.default
         var best: (URL, Date)? = nil
@@ -439,7 +439,7 @@ final class Model: ObservableObject {
             else { continue }
             for url in items {
                 let name = url.lastPathComponent.lowercased()
-                guard name.hasPrefix("altiumdesignersetup"), name.hasSuffix(".exe") else { continue }
+                guard name.hasPrefix("altiumdesigner"), name.contains("setup"), name.hasSuffix(".exe") else { continue }
                 let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
                 guard (values?.fileSize ?? 0) > 1_000_000 else { continue }
                 let date = values?.contentModificationDate ?? .distantPast

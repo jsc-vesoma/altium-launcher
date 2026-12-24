@@ -15,6 +15,16 @@ All notable changes to Altium Launcher. Versions follow [Semantic Versioning](ht
   server about 15 %, depending on what is open. A start that stopped at an empty main window,
   seen once while measuring, is listed under known gaps.
 
+### Fixed
+
+- **Altium Designer Agile**: its folder and registry key are called "Altium Designer Agile {GUID}",
+  so the launcher never switched it to its bundled browser (blank Home page), and its
+  `AltiumDesignerAgileSetup….exe` was not found in Downloads.
+- **Altium's own update** closed Altium and then did nothing: it runs as `Installer.Exe` from a
+  temporary folder, a name the launcher did not know, so the clean-up after Altium ended it within
+  seconds. The launcher also waits now until no installer has been seen for about ten seconds, for
+  one that ends and starts a newer copy of itself.
+
 ## [1.1.2] - 2026-12-23
 
 ### Added

@@ -121,13 +121,14 @@ apply_settings() {
 #   composes its pages with DirectComposition, which Wine does not have, so they stayed
 #   blank; the bundled Chromium draws with GDI, which Wine passes on (patch 30).
 altium_settings() {
-  local dir guid text="REGEDIT4
+  local dir text="REGEDIT4
 " found=0
-  for dir in "$WINEPREFIX"/drive_c/ProgramData/Altium/Altium\ Designer\ \{*\}; do
+  # The registry key has the folder's name, with the edition in it if it has one:
+  # "Altium Designer {GUID}", "Altium Designer Agile {GUID}".
+  for dir in "$WINEPREFIX"/drive_c/ProgramData/Altium/Altium\ Designer*\ \{*\}; do
     [ -d "$dir" ] || continue
-    guid="${dir##*Designer }"
     text="$text
-[HKEY_CURRENT_USER\\Software\\Altium\\Altium Designer $guid\\DesignExplorer\\Preferences\\InternalOptions\\System.UseWebView2]
+[HKEY_CURRENT_USER\\Software\\Altium\\${dir##*/}\\DesignExplorer\\Preferences\\InternalOptions\\System.UseWebView2]
 \"TypeName\"=\"bool\"
 \"Value\"=dword:00000000
 "
@@ -169,18 +170,22 @@ do_prefix() {
 installer_running() { /usr/bin/pgrep -i -f "$INSTALLER" | /usr/bin/grep -v -x "$$" | /usr/bin/grep -q .; }
 altium_folder_exists() {
   local dir
-  for dir in "$WINEPREFIX"/drive_c/ProgramData/Altium/Altium\ Designer\ \{*\}; do [ -d "$dir" ] && return 0; done
+  for dir in "$WINEPREFIX"/drive_c/ProgramData/Altium/Altium\ Designer*\ \{*\}; do [ -d "$dir" ] && return 0; done
   return 1
 }
 # The installer's last page can start Altium, and Altium reads its settings as it starts.
 # So they are applied as soon as the installation's folder exists, not only when the
 # installer has closed: an Altium started with Edge WebView2 draws its web pages (Home,
 # the account strip of License Management) wrongly until it is restarted.
+# An installer that brings itself up to date first ends and starts its newer copy, so it
+# counts as closed only after none has been seen for about ten seconds.
 wait_for_installer() {
-  local early=0
-  /bin/sleep 5
-  while installer_running; do
-    if [ "$early" = 0 ] && altium_folder_exists; then altium_settings >/dev/null 2>&1 && early=1; fi
+  local early=0 gone=0
+  while [ "$gone" -lt 5 ]; do
+    if installer_running; then
+      gone=0
+      if [ "$early" = 0 ] && altium_folder_exists; then altium_settings >/dev/null 2>&1 && early=1; fi
+    else gone=$((gone + 1)); fi
     /bin/sleep 2
   done
 }
@@ -479,7 +484,7 @@ case "${1:-}" in
   install)    do_install "${2:-}" ;;
   installing) installer_running ;;
   installed)  need_wine
-              while installer_running; do /bin/sleep 2; done
+              wait_for_installer
               [ -n "$(find_x2)" ] || die "Altium Designer is not installed"
               altium_settings || echo "warning: could not apply Altium's own settings; use Re-apply Settings"
               do_app ;;

@@ -40,7 +40,9 @@ altium_app_matches() { [ "$(/bin/cat "$1/Contents/Resources/launcher-loader" 2>/
 RUNNING='^[A-Za-z]:\\.*\\X2\.exe'
 # How Altium's installer shows up there, whoever started it: the set-up window, or Altium's
 # own update. (ALTIUM_LAUNCHER_INSTALLER_PATTERN stands in for it in tests.)
-INSTALLER='(AltiumDesignerSetup|AltiumInstaller|Authorizer)[^\\/]*\.exe'
+# The name varies with the edition (AltiumDesignerSetup…, AltiumDesignerAgileSetup…), and
+# Altium's own update runs a copy called just C:\users\…\Temp\{GUID}\Installer.Exe.
+INSTALLER='(Altium[^\\/]*(Setup|Installer)|Authorizer)[^\\/]*\.exe|^[A-Za-z]:\\.*\\Installer\.exe'
 [ -z "${ALTIUM_LAUNCHER_INSTALLER_PATTERN:-}" ] || INSTALLER="$ALTIUM_LAUNCHER_INSTALLER_PATTERN"
 
 has_rosetta() { /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; }
