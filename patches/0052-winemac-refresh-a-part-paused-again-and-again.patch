@@ -4,25 +4,34 @@ Patch 44 keeps a paused window's picture (WM_SETREDRAW) until the program has re
 finished drawing. A list that is paused for each line it is given (BeginUpdate/EndUpdate in
 Delphi) began a new pause before that, which also moved the time limit: the old picture
 stayed for as long as the lines kept coming. The limit now counts from the first pause, and
-a new pause after 1.5 s takes what has been drawn meanwhile.
+a new pause after 1.5 s takes what has been drawn meanwhile, if it is not still black.
 
 --- a/dlls/winemac.drv/cocoa_window.m
 +++ b/dlls/winemac.drv/cocoa_window.m
-@@ -924,10 +924,22 @@
+@@ -924,10 +924,31 @@
          CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
          WineFrozenArea* area = [self frozenAreaForKey:key];
  
 +        /* A program that pauses again and again (a list that is given one line at a time)
 +           would keep the first picture on screen until it stops. Every so often take what
-+           it has drawn meanwhile. */
++           it has drawn meanwhile, unless that is not drawn yet. */
 +        if (area && area->thawing && now - area->start >= FROZEN_THAW_SECONDS)
 +        {
-+            [CATransaction begin];
-+            [CATransaction setDisableActions:YES];
-+            [area->layer removeFromSuperlayer];
-+            [CATransaction commit];
-+            [frozenAreas removeObject:area];
-+            area = nil;
++            double black, white, uncovered;
++            int count = 0;
++            CGRect* views = [self newClientViewRects:&count];
++
++            [self sampleRect:area->rect views:views count:count black:&black white:&white uncovered:&uncovered];
++            free(views);
++            if (black < FROZEN_BLACK_SHARE)
++            {
++                [CATransaction begin];
++                [CATransaction setDisableActions:YES];
++                [area->layer removeFromSuperlayer];
++                [CATransaction commit];
++                [frozenAreas removeObject:area];
++                area = nil;
++            }
 +        }
          if (area)   /* paused again before it was shown: keep the older picture */
          {

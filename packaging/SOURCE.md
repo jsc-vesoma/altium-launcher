@@ -1,8 +1,9 @@
 # Source of the Wine inside this app
 
 Altium Launcher's own source, including every patch, is at
-https://github.com/Ali3fx/altium-launcher (each release is a tag there). Each release also
-offers the exact third-party sources listed below as one archive.
+https://github.com/jsc-vesoma/altium-launcher, a fork of
+https://github.com/Ali3fx/altium-launcher. The patches this build was made with are in
+`patches/` here, and the exact third-party sources are listed below.
 
 The Wine in `Contents/Resources/wine` is free software (LGPL 2.1 or later). It is built
 from the source CodeWeavers publishes for CrossOver 26.3 with the patches in `patches/`

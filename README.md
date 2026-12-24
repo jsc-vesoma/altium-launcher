@@ -21,7 +21,7 @@
 
 Altium Launcher is a Mac app that installs and runs **Altium Designer 26** on Apple Silicon. Inside
 is a Wine built from the source CodeWeavers publishes for CrossOver 26.3, running under Rosetta 2,
-with Direct3D 11 on Metal from [DXMT](https://github.com/3Shain/dxmt) and fifty-two Wine fixes
+with Direct3D 11 on Metal from [DXMT](https://github.com/3Shain/dxmt) and fifty-three Wine fixes
 made for Altium. The approach follows [Recall](https://github.com/AsherJN/recall).
 
 > [!IMPORTANT]
@@ -132,7 +132,7 @@ runs on an M3 MacBook Air with 8 GB of memory, less smoothly:
 | Works | Notes |
 |---|---|
 | Install, sign-in, licensing at start-up | the licence lease is returned on exit (patch 15) |
-| Schematic and PCB editing, 3D view, outputs, saving | Direct3D 11 through DXMT; Direct2D fixes (patches 6, 7, 9, 21, 23) |
+| Schematic and PCB editing, 3D view, outputs, saving | Direct3D 11 through DXMT; Direct2D fixes (patches 6, 7, 9, 21, 23, 47) |
 | Mac window behaviour | one Dock icon, native title bar and full screen, smooth dragging, tiling (16–22) |
 | Floating panels resize by their edges | patch 25 |
 | Opening projects (File › Open Project) | patch 33 |
@@ -270,13 +270,14 @@ runner (Actions › Release build › Run workflow).
 | 44 | a window that is maximized while it is being shown is maximized in one step, below the menu bar; an area whose drawing is paused (`WM_SETREDRAW`) keeps its picture (`WINE_MAC_KEEP_PAUSED`, 0 = off) |
 | 45 | a large child window that is hidden keeps its picture until what replaces it has been drawn and is still (compared by pixels; `WINE_MAC_HOLD_MS`, default 1500, 0 = off; `WINE_MAC_HOLD_LOG=1` logs each hold); a large main window can start under a plain curtain with a spinner until it is drawn (`WINE_MAC_STARTUP_CURTAIN_MS`, set by the launcher) |
 | 46 | Redo in the Mac Edit menu: Command-Shift-Z sends Ctrl-Y |
-| 47 | patch 30: no flush under the USER lock (Wine ended browser processes with "BUG: holding USER lock"), and its shared memory is given back |
-| 48 | patch 22: a window that cannot fit the screen no longer hangs the program |
-| 49 | Direct3D views: no deadlock or stale pointer when a window goes away while another thread draws |
-| 50 | DirectWrite's glyph cache keeps its limit and tells one-bit bitmaps from others (heap damage) |
-| 51 | patch 44: a list that is paused again and again is refreshed meanwhile |
-| 52 | patch 21: Direct2D state is kept per Direct3D device, so threads with their own devices do not interfere |
-| 53 | patch 1: long sign-in links also when opened from a deep folder |
+| 47 | text of a schematic zoomed far in is filled from outlines instead of a texture larger than Metal takes, which ended Altium |
+| 48 | patch 30: no flush under the USER lock (Wine ended browser processes with "BUG: holding USER lock"), and its shared memory is given back |
+| 49 | patch 22: a window that cannot fit the screen no longer hangs the program |
+| 50 | Direct3D views: no deadlock or stale pointer when a window goes away while another thread draws |
+| 51 | DirectWrite's glyph cache keeps its limit and tells one-bit bitmaps from others (heap damage) |
+| 52 | patch 44: a list that is paused again and again is refreshed meanwhile |
+| 53 | patch 21: Direct2D state is kept per Direct3D device, so threads with their own devices do not interfere |
+| 54 | patch 1: long sign-in links also when opened from a deep folder |
 
 ## Support
 

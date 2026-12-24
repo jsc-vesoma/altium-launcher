@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option: $1" >&2; exit 1 ;;
   esac
 done
-APP_VERSION=1.1.2.1
+APP_VERSION=1.1.3.1
 # The GitHub project whose releases this build offers as updates, and that its Help and
 # About windows open. A fork puts its own here.
 REPOSITORY="${LAUNCHER_REPOSITORY:-jsc-vesoma/altium-launcher}"

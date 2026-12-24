@@ -169,8 +169,10 @@ do_prefix() {
   echo "Applying the settings Altium needs."
   apply_settings || die "Could not apply the settings"
   altium_settings || die "Could not apply Altium's own settings"
-  # Display scaling is chosen once; later runs keep it unless a scale is given.
-  if [ -n "$scale" ] || [ "$state" = missing ]; then
+  # Display scaling is chosen once; later runs keep it unless a scale is given. (A set-up
+  # that was interrupted before it got here has an environment, but no choice yet.)
+  if [ -n "$scale" ] || [ "$state" = missing ] ||
+     { [ -z "$(choice_get scale)" ] && ! /usr/bin/grep -q '^"RetinaMode"=' "$WINEPREFIX/user.reg" 2>/dev/null; }; then
     display_settings "${scale:-$(main_screen_scale)}" || die "Could not set the display scaling"
   fi
   settle
@@ -237,7 +239,11 @@ do_install() {
       "$WINE" "$exe" >>"$log" 2>&1 )
   wait_for_installer
   local x2; x2="$(find_x2)"
-  if [ -z "$x2" ]; then settle; x2="$(find_x2)"; fi   # another folder: known once the registry is on disk
+  if [ -z "$x2" ]; then   # another folder: known once the registry is on disk, within half a
+    local i=0             # minute if an Altium the installer started keeps Wine running
+    settle; x2="$(find_x2)"
+    while [ -z "$x2" ] && altium_running && [ "$i" -lt 20 ]; do i=$((i + 1)); /bin/sleep 2; x2="$(find_x2)"; done
+  fi
   [ -n "$x2" ] || die "The installer closed, but Altium Designer was not installed (log: $log)"
   altium_settings || echo "warning: could not apply Altium's own settings; use Re-apply Settings"
   echo "Altium Designer is installed: $(win_path "$x2")"

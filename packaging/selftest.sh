@@ -44,6 +44,7 @@ check "Direct2D into a Direct3D 11 texture"     "CORRECT"               run d2d_
 check "Direct2D on a swap chain (patch 6)"      "all steps passed"      run d2d_swapchain_probe.exe 10 gdi
 check "GDI drawing into Direct2D (patch 34)"    "GDI INTEROP OK"        run d2d_gdi_interop_probe.exe
 check "Direct2D arcs (patch 37)"                 "ARC OK"                run d2d_arc_probe.exe
+check "Direct2D text under a large zoom (patch 47)" "BIG TEXT OK"       run d2d_bigtext_probe.exe scale=150 repeat=3
 check "icon for a file without extension (patch 38)" "ICON OK"          run assoc_icon_probe.exe
 check "RSA decryption without padding (patch 5)" "plaintext MATCHES"    run bcrypt_rsa_raw_probe.exe
 check "short network-adapter list (patch 15)"   "^[1-4] adapters"       run adapters_probe.exe
@@ -53,9 +54,9 @@ check "SpaceMouse library loads"                "create Device: 00000000" run td
 check "SpaceMouse support off"                  "is off"                "$E" spacemouse off
 check "panel sliding over Direct3D leaves no strips (patch 28)" "D3D view hidden, before repaint: 0 blue" run slide_probe.exe 20 30 2
 check "painting into another process's window (patch 30)" "100% red" run cross_paint_probe.exe
-check "painting there while moving a child window (patch 47)" "PAINT LOCK OK" run cross_paint_lock_probe.exe
-check "window taller than the screen (patch 48)" "TALL WINDOW OK"      run tall_window_probe.exe
-check "glyphs drawn smoothed and aliased (patch 50)" "GLYPH MODES OK"  run glyph_modes_probe.exe
+check "painting there while moving a child window (patch 48)" "PAINT LOCK OK" run cross_paint_lock_probe.exe
+check "window taller than the screen (patch 49)" "TALL WINDOW OK"      run tall_window_probe.exe
+check "glyphs drawn smoothed and aliased (patch 51)" "GLYPH MODES OK"  run glyph_modes_probe.exe
 check "focus leaves a destroyed hidden window (patch 33)" "DESTROY FOCUS OK" run destroy_focus_probe.exe
 check "display scaling switch"                  "^scale=1"              /bin/sh -c "'$E' display 1 >/dev/null; '$E' status"
 # another Windows program in the environment must not hold up applying the settings

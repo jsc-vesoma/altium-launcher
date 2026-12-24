@@ -1,7 +1,7 @@
 /* tall_window_probe: a window that insists on being taller than the screen (its smallest
  * size, WM_GETMINMAXINFO, does not fit). macOS shortens it, the program puts its height
  * back, and with patch 22 alone the Mac driver sent that back to macOS again without end:
- * the program hung as soon as the window opened (patch 48). */
+ * the program hung as soon as the window opened (patch 49). */
 #include <windows.h>
 #include <stdio.h>
 

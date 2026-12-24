@@ -1,7 +1,7 @@
 /* glyph_modes_probe: the same glyph drawn smoothed and then with one bit per pixel
  * (DWRITE_RENDERING_MODE_ALIASED). DirectWrite's glyph cache did not tell the two apart:
  * the second drawing got the first one's bitmap, eight times too large for its buffer
- * (patch 50). Draws each glyph aliased at a size not used otherwise as the reference, then
+ * (patch 51). Draws each glyph aliased at a size not used otherwise as the reference, then
  * smoothed and aliased at (almost) the same size, and compares. */
 #define COBJMACROS
 #define INITGUID

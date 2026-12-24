@@ -57,17 +57,17 @@ prefix_state() {   # missing | unconfigured | ready
 }
 # Unix path of the installed X2.exe. If there are several, the newest build: Altium's
 # installer keeps the date each was built, and folder names (AD26, ADAgile, ADDevelop) do
-# not sort by version. In another folder than the default one: from the registry, where the
-# installer writes it (on disk within half a minute, or when Wine's server exits).
+# not sort by version. The registry names the folders that are not under the default one
+# (the installer writes it; on disk within half a minute, or when Wine's server exits).
 find_x2() {
-  local x2 dir
-  x2="$(/usr/bin/find "$WINEPREFIX/drive_c/Program Files/Altium/" -maxdepth 2 -iname X2.exe \
-          -exec /usr/bin/stat -f '%m %N' {} + 2>/dev/null | /usr/bin/sort -n | /usr/bin/tail -1)"
-  if [ -n "$x2" ]; then echo "${x2#* }"; return; fi
-  /usr/bin/sed -n 's/^"ProgramsInstallPath"="[Cc]:\\\\\(.*\)"$/\1/p' "$WINEPREFIX/system.reg" 2>/dev/null |
-    while IFS= read -r dir; do
-      /usr/bin/find "$WINEPREFIX/drive_c/${dir//\\\\//}" -maxdepth 1 -iname X2.exe -exec /usr/bin/stat -f '%m %N' {} + 2>/dev/null
-    done | /usr/bin/sort -n | /usr/bin/tail -1 | /usr/bin/cut -d' ' -f2-
+  local dir
+  { /usr/bin/find "$WINEPREFIX/drive_c/Program Files/Altium/" -maxdepth 2 -iname X2.exe -exec /usr/bin/stat -f '%m %N' {} +
+    /usr/bin/sed -n 's/^"ProgramsInstallPath"="[Cc]:\\\\\(.*\)"$/\1/p' "$WINEPREFIX/system.reg" |
+      while IFS= read -r dir; do
+        case "$dir" in 'Program Files\\Altium\\'*) continue ;; esac
+        /usr/bin/find "$WINEPREFIX/drive_c/${dir//\\\\//}" -maxdepth 1 -iname X2.exe -exec /usr/bin/stat -f '%m %N' {} +
+      done
+  } 2>/dev/null | /usr/bin/sort -n | /usr/bin/tail -1 | /usr/bin/cut -d' ' -f2-
 }
 # Windows path for a file inside the environment's C: drive.
 win_path() { local p="${1#"$WINEPREFIX/drive_c/"}"; p="${p//\/\//\/}"; printf 'C:\\%s' "${p//\//\\}"; }

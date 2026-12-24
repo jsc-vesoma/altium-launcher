@@ -3,7 +3,7 @@
  * inside Altium Designer. Moving the child drops cached DCs of the other process's window.
  * With patch 30 alone, dropping one flushed the shared surface while the USER lock was held:
  * the flush sends a message, and Wine ended the painter with "BUG: holding USER lock"
- * (patch 47).
+ * (patch 48).
  *
  *   cross_paint_lock_probe.exe              host
  *   cross_paint_lock_probe.exe paint <hwnd> painter; exit status 0 if it survived
