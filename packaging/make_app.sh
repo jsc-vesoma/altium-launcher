@@ -31,7 +31,10 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option: $1" >&2; exit 1 ;;
   esac
 done
-APP_VERSION=1.1.2
+APP_VERSION=1.1.2.1
+# The GitHub project whose releases this build offers as updates, and that its Help and
+# About windows open. A fork puts its own here.
+REPOSITORY="${LAUNCHER_REPOSITORY:-jsc-vesoma/altium-launcher}"
 # The Windows environment is refreshed by Wine whenever this file's time changes.
 # Keep it fixed while Wine's own files (not ours) stay the same; change it to force
 # a refresh of existing environments after a Wine upgrade.
@@ -130,6 +133,7 @@ cat > "$C/Info.plist" <<PLIST
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleShortVersionString</key><string>$APP_VERSION</string>
     <key>CFBundleVersion</key><string>$(date +%Y%m%d.%H%M)</string>
+    <key>AltiumLauncherRepository</key><string>$REPOSITORY</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
@@ -143,7 +147,9 @@ plutil -lint "$C/Info.plist" >/dev/null
 for f in AltiumLauncher spacemouse-bridge wine; do
   if [ -f "$C/MacOS/$f" ]; then codesign --force --sign - "$C/MacOS/$f" 2>/dev/null || true; fi
 done
-codesign --force --sign - "$app" 2>/dev/null || echo "note: ad-hoc signing of the bundle failed (the app still runs locally)"
+codesign --force --sign - "$app" 2>/dev/null || true
+# Without a valid signature a downloaded copy is "damaged" to macOS, with no Open Anyway.
+codesign --verify --strict "$app" || { echo "The app's signature is not valid" >&2; exit 1; }
 echo "built: $app  ($(du -sh "$app" | cut -f1))"
 
 if [ -n "$dmg" ]; then

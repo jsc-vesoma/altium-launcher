@@ -2,7 +2,9 @@
 
 All notable changes to Altium Launcher. Versions follow [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [1.1.2.1] - 2026-12-24
+
+Build of the jsc-vesoma fork, on top of 1.1.2.
 
 ### Added
 
@@ -24,6 +26,24 @@ All notable changes to Altium Launcher. Versions follow [Semantic Versioning](ht
   temporary folder, a name the launcher did not know, so the clean-up after Altium ended it within
   seconds. The launcher also waits now until no installer has been seen for about ten seconds, for
   one that ends and starts a newer copy of itself.
+- **Existing environments** get the browser setting for Altium Designer Agile as well: it was only
+  applied by an installation or by Re-apply Settings.
+- **Applying settings never ended** while any other Windows program ran in the environment, and
+  Altium then did not start after an update of the launcher.
+- Applying the settings of a new launcher version no longer resets the display scaling, and the
+  window does it by itself.
+- **Browser processes ended by Wine** now and then ("BUG: holding USER lock"), leaving Altium's web
+  pages blank (patch 47).
+- **A window taller than the screen hung Altium** (patch 48).
+- A deadlock and a stale pointer when a document closes while another view draws (patch 49), heap
+  damage and unlimited growth in the glyph cache (patch 50), lists that looked frozen while they
+  were filled (patch 51), Direct2D drawing from several threads (patch 52), and long sign-in links
+  opened from a deep folder (patch 53).
+- Several installed versions: the newest build is opened (`ADAgile` always won over `AD27`). An
+  Altium installed in another folder than the default one is found.
+- If the Altium Designer app cannot be replaced, the old one stays.
+- Update checks look at the project a build comes from, so a fork's build does not offer releases
+  without its fixes.
 
 ## [1.1.2] - 2026-12-23
 

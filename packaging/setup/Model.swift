@@ -82,6 +82,7 @@ final class Model: ObservableObject {
     private var timer: Timer?
     private var lastArguments: [String] = []
     private var triedApp = false
+    private var triedSettings = false
     var fake = false
 
     init() {
@@ -199,6 +200,13 @@ final class Model: ObservableObject {
             let hasRun = Model.hasAltiumLog(in: s.logs)
             if hasRun != altiumHasRun { altiumHasRun = hasRun }
             loaded = true
+            // Settings that came with an update of Altium Launcher: applied without asking, as
+            // launcher.sh does when Altium is opened first, and once per session as well.
+            if s.rosetta && s.prefix == "unconfigured" && !s.running && idle && problem == nil && !triedSettings {
+                triedSettings = true
+                createEnvironment()
+                return
+            }
             // Once Altium is installed, make the Altium Designer app (or remake it after
             // Altium Launcher was updated), once per session so a failure does not repeat forever.
             if s.ready && !s.running && (s.altiumAppState == "none" || s.altiumAppState == "stale") && idle && !triedApp {
@@ -254,7 +262,13 @@ final class Model: ObservableObject {
 
     func installRosetta() { perform(step: .rosetta, note: "macOS is installing Apple's Rosetta.", ["rosetta"]) }
 
+    /// Also brings an existing environment up to date ("unconfigured"); that one keeps the
+    /// display scaling the user chose.
     func createEnvironment() {
+        if status.prefix != "missing" {
+            perform(step: .environment, note: "Applying the settings that came with this version of Altium Launcher.", ["prefix"])
+            return
+        }
         let scale = (NSScreen.main?.backingScaleFactor ?? 2) >= 2 ? "2" : "1"
         perform(step: .environment, note: "Creating a private Windows environment for Altium. This takes a minute or two.",
                 ["prefix", "--scale", scale])
@@ -284,7 +298,7 @@ final class Model: ObservableObject {
     func chooseInstaller() {
         let panel = NSOpenPanel()
         panel.title = "Choose Altium's installer"
-        panel.message = "Choose the installer you downloaded from altium.com: AltiumDesignerSetup….exe, or Installer.exe in an unpacked offline package."
+        panel.message = "Choose the installer you downloaded from altium.com: AltiumDesigner…Setup….exe, or Installer.exe in an unpacked offline package."
         panel.prompt = "Install"
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -428,8 +442,9 @@ final class Model: ObservableObject {
         NSRunningApplication.runningApplications(withBundleIdentifier: "io.github.ali3fx.altium-launcher.altium").first?.activate()
     }
 
-    /// The newest AltiumDesignerSetup….exe or AltiumDesignerAgileSetup….exe in Downloads or
-    /// on the Desktop (finished downloads only: browsers give partial ones another extension).
+    /// The newest AltiumDesignerSetup….exe, AltiumDesignerAgileSetup….exe or
+    /// AltiumDesignerDevelopSetup….exe in Downloads or on the Desktop (finished downloads
+    /// only: browsers give partial ones another extension).
     nonisolated static func findInstaller() -> URL? {
         let fm = FileManager.default
         var best: (URL, Date)? = nil

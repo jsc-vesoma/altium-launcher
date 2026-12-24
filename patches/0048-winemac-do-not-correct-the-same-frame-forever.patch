@@ -1,0 +1,48 @@
+winemac: Do not correct the same window frame forever.
+
+Patch 22 tells Cocoa when a program did not take the frame Cocoa gave its window. Cocoa may
+not take the program's frame either: it shortens a window that is taller than the screen,
+and a program with a smallest height (WM_GETMINMAXINFO) puts the height back. The two then
+corrected each other without end inside macdrv_ProcessEvents(), and the program hung as
+soon as the window opened. The same correction is now sent once within two seconds.
+
+Checked by probes/tall_window_probe.c.
+
+--- a/dlls/winemac.drv/macdrv.h
++++ b/dlls/winemac.drv/macdrv.h
+@@ -195,6 +195,9 @@
+     unsigned int        minimized : 1;          /* is window minimized? */
+     unsigned int        fullscreen : 1;         /* is the window visible rect fullscreen? (unrelated to native AppKit/Cocoa fullscreen) */
+     unsigned int        maximize_pending : 1;   /* WS_MAXIMIZE changed; the window is not placed for it yet */
++    RECT                frame_asked;            /* the last frame from Cocoa that the program did not take, */
++    RECT                frame_kept;             /* what it kept instead, */
++    DWORD               frame_told;             /* and when Cocoa was told so */
+ 
+     /* CW HACK 22435 */
+     CFMutableArrayRef   d3dmetal_client_surfaces;
+--- a/dlls/winemac.drv/window.c
++++ b/dlls/winemac.drv/window.c
+@@ -2656,11 +2656,22 @@
+         {
+             RECT asked = rect_from_cgrect(event->window_frame_changed.frame);
+ 
++            DWORD now = NtGetTickCount();
++
++            /* Not again for the same answer: Cocoa may not take the program's frame either (a
++               window whose smallest height does not fit the screen is shortened again), and
++               the two would go on correcting each other for good. The same frame some time
++               later is a new request (the user tiles the window once more). */
+             if (data->cocoa_window && data->on_screen && !data->minimized &&
+-                !EqualRect(&data->rects.visible, &asked))
++                !EqualRect(&data->rects.visible, &asked) &&
++                !(data->frame_told && now - data->frame_told < 2000 &&
++                  EqualRect(&data->frame_asked, &asked) && EqualRect(&data->frame_kept, &data->rects.visible)))
+             {
+                 CGRect frame = cgrect_from_rect(data->rects.visible);
+ 
++                data->frame_asked = asked;
++                data->frame_kept = data->rects.visible;
++                data->frame_told = now;
+                 TRACE("win %p kept %s instead of %s, telling Cocoa\n", hwnd,
+                       wine_dbgstr_rect(&data->rects.visible), wine_dbgstr_rect(&asked));
+                 macdrv_set_cocoa_window_frame(data->cocoa_window, &frame);

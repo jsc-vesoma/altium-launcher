@@ -1,0 +1,108 @@
+winemac: Release client surfaces outside the window data lock, present only live ones.
+
+DestroyWindow released a window's Direct3D surfaces with the window data locked; dropping
+the last reference takes win32u's surfaces lock. A thread that presents or updates a
+surface takes the two in the opposite order, and both waited for good.
+
+A CLIENT_SURFACE_PRESENTED event carries a pointer without a reference. It waits in the
+queue of the top-level window, which outlives a child window (a closed document), so the
+surface could be freed before the event was handled. Look it up on the list first.
+
+--- a/dlls/winemac.drv/window.c
++++ b/dlls/winemac.drv/window.c
+@@ -1877,6 +1877,7 @@
+ void macdrv_DestroyWindow(HWND hwnd)
+ {
+     struct macdrv_win_data *data;
++    CFMutableArrayRef client_surfaces;
+ 
+     TRACE("%p\n", hwnd);
+ 
+@@ -1889,11 +1890,15 @@
+     destroy_cocoa_window(data);
+ 
+     /* CW HACK 22435 */
+-    if (data->d3dmetal_client_surfaces) CFRelease(data->d3dmetal_client_surfaces);
++    client_surfaces = data->d3dmetal_client_surfaces;
+ 
+     CFDictionaryRemoveValue(win_datas, hwnd);
+     release_win_data(data);
+     free(data);
++
++    /* Releasing the last reference takes win32u's surfaces lock. A thread that presents
++       holds that one and waits for the window data, so not while we hold those. */
++    if (client_surfaces) CFRelease(client_surfaces);
+ }
+ 
+ 
+--- a/dlls/winemac.drv/d3dmetal.c
++++ b/dlls/winemac.drv/d3dmetal.c
+@@ -426,7 +426,8 @@
+ {
+     TRACE("client_surface %p\n", event->client_surface_presented.client_surface);
+ 
+-    client_surface_present(event->client_surface_presented.client_surface);
++    /* the event holds no reference: the surface may have gone with its window meanwhile */
++    client_surface_present_if_alive(event->client_surface_presented.client_surface);
+ }
+ 
+ static void cf_client_surface_release(CFAllocatorRef allocator, const void *client_surface)
+--- a/include/wine/gdi_driver.h
++++ b/include/wine/gdi_driver.h
+@@ -272,6 +272,7 @@
+ W32KAPI void client_surface_add_ref( struct client_surface *surface );
+ W32KAPI void client_surface_release( struct client_surface *surface );
+ W32KAPI void client_surface_present( struct client_surface *surface );
++W32KAPI void client_surface_present_if_alive( struct client_surface *surface );
+ W32KAPI void client_surface_update( struct client_surface *surface );
+ W32KAPI void detach_client_surfaces( HWND hwnd );
+ 
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -361,21 +361,44 @@
+     }
+ }
+ 
+-void client_surface_present( struct client_surface *surface )
++/* surfaces_lock must be held */
++static void present_client_surface( struct client_surface *surface )
+ {
+     HDC hdc = 0;
+     HWND hwnd;
+ 
+-    pthread_mutex_lock( &surfaces_lock );
+     if ((hwnd = surface->hwnd))
+     {
+         if (surface->offscreen) hdc = NtUserGetDCEx( hwnd, 0, DCX_CACHE | DCX_USESTYLE );
+         surface->funcs->present( surface, hdc );
+         if (hdc) NtUserReleaseDC( hwnd, hdc );
+     }
++}
++
++void client_surface_present( struct client_surface *surface )
++{
++    pthread_mutex_lock( &surfaces_lock );
++    present_client_surface( surface );
+     pthread_mutex_unlock( &surfaces_lock );
+ }
+ 
++/* For a caller that holds no reference: the pointer is only compared until it is found on
++ * the list. A surface is there for as long as it has a window, and is taken off it, under
++ * the same lock, before it is freed. */
++void client_surface_present_if_alive( struct client_surface *surface )
++{
++    struct client_surface *alive;
++
++    pthread_mutex_lock( &surfaces_lock );
++    LIST_FOR_EACH_ENTRY( alive, &client_surfaces, struct client_surface, entry )
++    {
++        if (alive != surface) continue;
++        present_client_surface( alive );
++        break;
++    }
++    pthread_mutex_unlock( &surfaces_lock );
++}
++
+ void client_surface_update( struct client_surface *surface )
+ {
+     pthread_mutex_lock( &surfaces_lock );

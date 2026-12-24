@@ -1564,3 +1564,22 @@ during start-up, a network wait on the UI thread.
 **Clips.** `docs/assets/demo-pcb-3d.gif`, `demo-pcb-2d.gif`, `demo-schematic.gif`: the Altium
 window recorded with ffmpeg (avfoundation, cropped to the window), 960 px wide, 10-12 frames a
 second, the account name at the top right covered. Raw recordings deleted.
+
+## Review before handing out a build (24 Dec, 1.1.2.1, patches 47-53)
+
+The scripts, the set-up window and all patches were read again, with the logs of a real Altium
+Designer Agile 26.12.2.42 at hand. What was found, and how it was checked:
+
+| Finding | Check |
+|---|---|
+| `release_dce` flushed patch 30's surface under the USER lock; the first Agile start has the assertion in its log | `cross_paint_lock_probe` ended the same way before patch 47, passes after |
+| Patch 22 and Cocoa corrected each other without end for a window that cannot fit the screen | `tall_window_probe` hung before patch 48, passes after |
+| dwrite's cache mixed one-bit and one-byte bitmaps | `glyph_modes_probe` crashed before patch 50, passes after |
+| Glyph cache accounting, state owner across D3D devices, lock order in `DestroyWindow`, event with a stale surface, paused lists, `start.exe` length | read in the code only; no reproduction |
+| `engine.sh prefix` waited for good (`wineserver -w`) with another program running | with `ping` running: over 25 s before, ends after the 20 s limit now; in `selftest.sh` |
+| `CONFIG_VERSION` was not raised with the Agile setting | `prefix_state` of the real environment |
+| `find_x2` took the last folder name; X2.exe keeps its build date, so that is compared now | stand-in folders |
+
+**Known and left:** closing a document can still show a short black flash (patch 43 ends its
+lingering when the window is destroyed); a 17th simultaneous window painted by another process
+stays blank (patch 30's table); `SpaceMouse` helper builds need 3DxWare on the build Mac.

@@ -53,7 +53,21 @@ choice_set() {
 # Lets Wine's server exit so that the registry is on disk, unless Altium keeps it running.
 # Only where something reads the files next; a single setting does not wait for it (the
 # change is in the registry either way, and the set-up window reads $CHOICES).
-settle() { altium_running || "$WINESERVER" -w; }
+# Not for good: any other Windows program (a script's helper, say) keeps the server too, and
+# Altium would then never start after an update of this app. The server also writes the
+# registry to disk twice a minute by itself.
+settle() {
+  local pid i=0
+  altium_running && return 0
+  "$WINESERVER" -w & pid=$!
+  while /bin/kill -0 "$pid" 2>/dev/null; do
+    i=$((i + 1))
+    if [ "$i" -gt 40 ]; then /bin/kill "$pid" 2>/dev/null; break; fi
+    /bin/sleep 0.5
+  done
+  wait "$pid" 2>/dev/null
+  return 0
+}
 
 display_settings() {   # scale 1|2
   local retina=n dpi=00000060
@@ -167,24 +181,31 @@ do_prefix() {
 # Waits while any installer process is alive (the set-up program unpacks and starts
 # a second one, so waiting for the first is not enough).
 # $$ is left out: this script's own command line can contain the installer's name.
-installer_running() { /usr/bin/pgrep -i -f "$INSTALLER" | /usr/bin/grep -v -x "$$" | /usr/bin/grep -q .; }
-altium_folder_exists() {
-  local dir
-  for dir in "$WINEPREFIX"/drive_c/ProgramData/Altium/Altium\ Designer*\ \{*\}; do [ -d "$dir" ] && return 0; done
+# (No pipe: its parts are copies of this script for a moment, with that same command line,
+# and with pipefail an early end of the last part could read as "not running".)
+installer_running() {
+  local pid
+  for pid in $(/usr/bin/pgrep -i -f "$INSTALLER"); do [ "$pid" = "$$" ] || return 0; done
   return 1
+}
+altium_folders() {   # one line for each installed version
+  local dir
+  for dir in "$WINEPREFIX"/drive_c/ProgramData/Altium/Altium\ Designer*\ \{*\}; do [ -d "$dir" ] && echo "$dir"; done
 }
 # The installer's last page can start Altium, and Altium reads its settings as it starts.
 # So they are applied as soon as the installation's folder exists, not only when the
 # installer has closed: an Altium started with Edge WebView2 draws its web pages (Home,
-# the account strip of License Management) wrongly until it is restarted.
+# the account strip of License Management) wrongly until it is restarted. Again when
+# another folder appears: a second edition or version next to the one that was there.
 # An installer that brings itself up to date first ends and starts its newer copy, so it
 # counts as closed only after none has been seen for about ten seconds.
 wait_for_installer() {
-  local early=0 gone=0
+  local folders applied="" gone=0
   while [ "$gone" -lt 5 ]; do
     if installer_running; then
       gone=0
-      if [ "$early" = 0 ] && altium_folder_exists; then altium_settings >/dev/null 2>&1 && early=1; fi
+      folders="$(altium_folders)"
+      if [ "$folders" != "$applied" ]; then altium_settings >/dev/null 2>&1 && applied="$folders"; fi
     else gone=$((gone + 1)); fi
     /bin/sleep 2
   done
@@ -216,6 +237,7 @@ do_install() {
       "$WINE" "$exe" >>"$log" 2>&1 )
   wait_for_installer
   local x2; x2="$(find_x2)"
+  if [ -z "$x2" ]; then settle; x2="$(find_x2)"; fi   # another folder: known once the registry is on disk
   [ -n "$x2" ] || die "The installer closed, but Altium Designer was not installed (log: $log)"
   altium_settings || echo "warning: could not apply Altium's own settings; use Re-apply Settings"
   echo "Altium Designer is installed: $(win_path "$x2")"
@@ -331,9 +353,13 @@ PLIST
   /usr/bin/codesign --force --sign - "$app/Contents/MacOS/wine" 2>/dev/null
   /usr/bin/codesign --force --sign - "$app" 2>/dev/null || echo "note: could not sign the app (it still runs on this Mac)"
   if [ -d "$ALTIUM_APP" ]; then
-    /bin/mv "$ALTIUM_APP" "$tmp/old.app" || die "Cannot replace $ALTIUM_APP"
+    /bin/mv "$ALTIUM_APP" "$tmp/old.app" || { /bin/rm -rf "${tmp:?}"; die "Cannot replace $ALTIUM_APP"; }
   fi
-  /bin/mv "$app" "$ALTIUM_APP" || die "Cannot create $ALTIUM_APP"
+  if ! /bin/mv "$app" "$ALTIUM_APP"; then
+    # leave the app that was there
+    if [ ! -d "$tmp/old.app" ] || /bin/mv "$tmp/old.app" "$ALTIUM_APP"; then /bin/rm -rf "${tmp:?}"; fi
+    die "Cannot create $ALTIUM_APP"
+  fi
   /bin/rm -rf "${tmp:?}"
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$ALTIUM_APP" 2>/dev/null
   echo "Altium Designer app: $ALTIUM_APP"

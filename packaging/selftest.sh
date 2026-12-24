@@ -29,7 +29,7 @@ fails=0
 check() {   # name, text expected in the output (grep -E), command...
   local name="$1" want="$2" out; shift 2
   out="$("$@" 2>&1)"
-  if printf '%s\n' "$out" | grep -a -E -q -- "$want"; then echo "ok    $name"
+  if grep -a -E -q -- "$want" <<<"$out"; then echo "ok    $name"
   else echo "FAIL  $name"; printf '%s\n' "$out" | tail -5 | sed 's/^/        /'; fails=$((fails + 1)); fi
 }
 P="$ALTIUM_LAUNCHER_HOME/prefix/drive_c/probes"
@@ -53,8 +53,15 @@ check "SpaceMouse library loads"                "create Device: 00000000" run td
 check "SpaceMouse support off"                  "is off"                "$E" spacemouse off
 check "panel sliding over Direct3D leaves no strips (patch 28)" "D3D view hidden, before repaint: 0 blue" run slide_probe.exe 20 30 2
 check "painting into another process's window (patch 30)" "100% red" run cross_paint_probe.exe
+check "painting there while moving a child window (patch 47)" "PAINT LOCK OK" run cross_paint_lock_probe.exe
+check "window taller than the screen (patch 48)" "TALL WINDOW OK"      run tall_window_probe.exe
+check "glyphs drawn smoothed and aliased (patch 50)" "GLYPH MODES OK"  run glyph_modes_probe.exe
 check "focus leaves a destroyed hidden window (patch 33)" "DESTROY FOCUS OK" run destroy_focus_probe.exe
 check "display scaling switch"                  "^scale=1"              /bin/sh -c "'$E' display 1 >/dev/null; '$E' status"
+# another Windows program in the environment must not hold up applying the settings
+check "settings apply while another program runs" "environment is ready" /bin/sh -c "
+  '$E' run cmd /c 'ping -n 90 127.0.0.1 >nul' >/dev/null 2>&1 &
+  sleep 4; '$E' prefix & p=\$!; ( sleep 60; kill \$p ) 2>/dev/null & wait \$p; '$E' stop >/dev/null"
 check "Mac shortcuts switch"                    "^shortcuts=mac"        /bin/sh -c "'$E' shortcuts mac >/dev/null; '$E' status"
 [ "$windows" = 1 ] || "$E" shortcuts windows >/dev/null    # the window tests below use them first
 check "separate Altium Designer app (own name, Altium Launcher's Wine)" "altium_app_state=current" /bin/sh -c "

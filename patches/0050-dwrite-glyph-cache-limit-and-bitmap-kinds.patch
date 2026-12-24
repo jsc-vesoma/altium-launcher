@@ -1,0 +1,143 @@
+dwrite: Make the glyph cache keep its limit, and tell one-bit bitmaps apart.
+
+A glyph's bitmap was not counted when its entry had been made for the bounding box, which
+is always the case, but was subtracted when the entry was dropped: the cache hardly had a
+limit. Patch 9 adds an entry per glyph and zoom level, so memory grew with every zoom.
+
+The key did not say whether a bitmap has one bit or one byte per pixel. The same glyph
+drawn smoothed and then aliased copied the larger bitmap into the smaller buffer and
+damaged the heap (without patch 9 only for text that is not transformed).
+
+Checked by probes/glyph_modes_probe.c.
+
+--- a/dlls/dwrite/font.c
++++ b/dlls/dwrite/font.c
+@@ -44,6 +44,9 @@
+ static const FLOAT RECOMMENDED_OUTLINE_A_THRESHOLD = 350.0f;
+ static const FLOAT RECOMMENDED_NATURAL_PPEM = 20.0f;
+ 
++/* cache_key.mode for one-bit bitmaps; otherwise it is a DWRITE_MEASURING_MODE */
++#define CACHE_MODE_ALIASED_BITMAP 0x100
++
+ struct cache_key
+ {
+     float size;
+@@ -83,10 +86,26 @@
+     free(entry);
+ }
+ 
+-static struct cache_entry * fontface_get_cache_entry(struct dwrite_fontface *fontface, size_t size,
+-        const struct cache_key *key)
++/* Drops the entries not used for longest until the cache is within its limit. Bitmaps are
++ * counted once they are stored; "keep" is in use by the caller. */
++static void fontface_trim_cache(struct dwrite_fontface *fontface, const struct cache_entry *keep)
+ {
+-    struct cache_entry *entry, *old_entry;
++    struct cache_entry *entry;
++
++    while (fontface->cache.size > fontface->cache.max_size && !list_empty(&fontface->cache.mru))
++    {
++        entry = LIST_ENTRY(list_tail(&fontface->cache.mru), struct cache_entry, mru);
++        if (entry == keep) break;
++        fontface->cache.size -= entry->bitmap_size + sizeof(*entry);
++        wine_rb_remove(&fontface->cache.tree, &entry->entry);
++        list_remove(&entry->mru);
++        fontface_release_cache_entry(entry);
++    }
++}
++
++static struct cache_entry * fontface_get_cache_entry(struct dwrite_fontface *fontface, const struct cache_key *key)
++{
++    struct cache_entry *entry;
+     struct wine_rb_entry *e;
+ 
+     if (!(e = wine_rb_get(&fontface->cache.tree, key)))
+@@ -94,17 +113,6 @@
+         if (!(entry = calloc(1, sizeof(*entry)))) return NULL;
+         entry->key = *key;
+         list_init(&entry->mru);
+-
+-        size += sizeof(*entry);
+-
+-        if ((fontface->cache.size + size > fontface->cache.max_size) && !list_empty(&fontface->cache.mru))
+-        {
+-            old_entry = LIST_ENTRY(list_tail(&fontface->cache.mru), struct cache_entry, mru);
+-            fontface->cache.size -= (old_entry->bitmap_size + sizeof(*old_entry));
+-            wine_rb_remove(&fontface->cache.tree, &old_entry->entry);
+-            list_remove(&old_entry->mru);
+-            fontface_release_cache_entry(old_entry);
+-        }
+ 
+         if (wine_rb_put(&fontface->cache.tree, key, &entry->entry) == -1)
+         {
+@@ -113,13 +121,14 @@
+             return NULL;
+         }
+ 
+-        fontface->cache.size += size;
++        fontface->cache.size += sizeof(*entry);
+     }
+     else
+         entry = WINE_RB_ENTRY_VALUE(e, struct cache_entry, entry);
+ 
+     list_remove(&entry->mru);
+     list_add_head(&fontface->cache.mru, &entry->mru);
++    fontface_trim_cache(fontface, entry);
+ 
+     return entry;
+ }
+@@ -134,7 +143,7 @@
+ 
+     *has_contours = FALSE;
+ 
+-    if (!(entry = fontface_get_cache_entry(fontface, 0, &key)))
++    if (!(entry = fontface_get_cache_entry(fontface, &key)))
+         return 0;
+ 
+     if (!entry->has_advance)
+@@ -176,7 +185,7 @@
+     key.m = params.m;
+ 
+     EnterCriticalSection(&fontface->cs);
+-    if ((entry = fontface_get_cache_entry(fontface, 0, &key)))
++    if ((entry = fontface_get_cache_entry(fontface, &key)))
+     {
+         if (!entry->has_bbox)
+         {
+@@ -219,11 +228,14 @@
+     matrix_2x2_from_dwrite_matrix(&params.m, bitmap->m ? bitmap->m : &identity);
+ 
+     key.m = params.m;
++    /* Aliased bitmaps have one bit per pixel, others a byte. The same glyph drawn both ways
++     * needs two entries: the larger bitmap does not fit the buffer for the smaller one. */
++    if (rendering_mode == DWRITE_RENDERING_MODE1_ALIASED) key.mode = CACHE_MODE_ALIASED_BITMAP;
+ 
+     EnterCriticalSection(&fontface->cs);
+-    if ((entry = fontface_get_cache_entry(fontface, bitmap_size, &key)))
++    if ((entry = fontface_get_cache_entry(fontface, &key)))
+     {
+-        if (entry->has_bitmap)
++        if (entry->has_bitmap && entry->bitmap_size == bitmap_size)
+         {
+             memcpy(bitmap->buf, entry->bitmap, entry->bitmap_size);
+         }
+@@ -232,11 +244,15 @@
+             params.is_1bpp = &_1bpp;
+             UNIX_CALL(get_glyph_bitmap, &params);
+ 
+-            entry->bitmap_size = bitmap_size;
+-            if ((entry->bitmap = malloc(entry->bitmap_size)))
+-                memcpy(entry->bitmap, bitmap->buf, entry->bitmap_size);
+             entry->is_1bpp = !!_1bpp;
+-            entry->has_bitmap = 1;
++            if (!entry->has_bitmap && (entry->bitmap = malloc(bitmap_size)))
++            {
++                memcpy(entry->bitmap, bitmap->buf, bitmap_size);
++                entry->bitmap_size = bitmap_size;
++                entry->has_bitmap = 1;
++                fontface->cache.size += bitmap_size;
++                fontface_trim_cache(fontface, entry);
++            }
+         }
+         *is_1bpp = entry->is_1bpp;
+     }
