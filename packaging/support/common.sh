@@ -42,7 +42,10 @@ RUNNING='^[A-Za-z]:\\.*\\X2\.exe'
 # own update. (ALTIUM_LAUNCHER_INSTALLER_PATTERN stands in for it in tests.)
 # The name varies with the edition (AltiumDesignerSetup…, AltiumDesignerAgileSetup…), and
 # Altium's own update runs a copy called just C:\users\…\Temp\{GUID}\Installer.Exe.
-INSTALLER='(Altium[^\\/]*(Setup|Installer)|Authorizer)[^\\/]*\.exe|^[A-Za-z]:\\.*\\Installer\.exe'
+# pgrep sees every command line on the Mac, so the name has to follow a path separator
+# without spaces before "Setup": text that only mentions Altium does not count. A program
+# started by its Mac path keeps that path, so this is not tied to a drive letter.
+INSTALLER='[\\/](Altium[^\\/[:space:]]*(Setup|Installer)|Authorizer)[^\\/]*\.exe|^[A-Za-z]:\\.*\\Temp\\[^\\]*\\Installer\.exe'
 [ -z "${ALTIUM_LAUNCHER_INSTALLER_PATTERN:-}" ] || INSTALLER="$ALTIUM_LAUNCHER_INSTALLER_PATTERN"
 
 has_rosetta() { /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; }
