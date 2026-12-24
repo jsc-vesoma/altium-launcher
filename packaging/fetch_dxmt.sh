@@ -1,6 +1,6 @@
 #!/bin/bash
 # Downloads the pinned DXMT build (Direct3D 10/11 on Metal, github.com/3Shain/dxmt,
-# LGPL 2.1 or later, unmodified) and unpacks it where make_app.sh looks for it.
+# LGPL 2.1 or later) and unpacks it where make_app.sh looks for it and makes one change.
 #
 # DXMT's own CI builds expire, so this project keeps the one it was tested with as an
 # asset of its "deps" release. The archive is hash-checked before use.

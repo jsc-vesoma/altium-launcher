@@ -1684,6 +1684,16 @@ Designer Agile 26.12.2.42 at hand. What was found, and how it was checked:
 | `CONFIG_VERSION` was not raised with the Agile setting | `prefix_state` of the real environment |
 | `find_x2` took the last folder name; X2.exe keeps its build date, so that is compared now | stand-in folders |
 
+**The stuck start.** On a copy-on-write clone of a real Agile environment, 1 of 7 starts stayed at
+the splash screen ("Starting GUI manager") with the released 1.1.2 Wine, and 1 of 7 with the new one. A
+backtrace (winedbg) has Altium's first thread inside DXMT's `d3d11.dll`, joining a worker of a
+device it drops; the worker sleeps in `task_scheduler::worker_func`. `~task_scheduler` sets its flag
+and notifies without the mutex, so the wake-up can be lost. A Chromium thread that waits for a
+reply to WM_PARENTNOTIFY in the same picture is a consequence. `d3d11_churn_probe` hangs after 130 to
+580 devices with DXMT as it is. With the worker's timeout at 100 ms instead of INFINITE: 24,000
+devices without a hang. The stuck start of 24 Dec above was at the main window, so it may be
+another one.
+
 **Known and left:** closing a document can still show a short black flash (patch 43 ends its
 lingering when the window is destroyed); a 17th simultaneous window painted by another process
 stays blank (patch 30's table); `SpaceMouse` helper builds need 3DxWare on the build Mac.

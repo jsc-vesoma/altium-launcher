@@ -22,8 +22,10 @@ The script downloads and hash-checks its inputs:
 | wine-mono 10.4.1 | https://github.com/wine-mono/wine-mono/releases |
 
 Direct3D 10/11 comes from DXMT (https://github.com/3Shain/dxmt, LGPL 2.1 or later), the
-project's own build of commit 0060b56d03e841f345dd6c261342b43a8cf8ad4a, unmodified:
-`d3d11.dll`, `dxgi.dll`, `d3d10core.dll`, `winemetal.dll`, `winemetal.so`.
+project's own build of commit 0060b56d03e841f345dd6c261342b43a8cf8ad4a:
+`d3d11.dll`, `dxgi.dll`, `d3d10core.dll`, `winemetal.dll`, `winemetal.so`. They are unmodified
+except for one constant in the x86_64 `d3d11.dll`, changed on 24 December 2026; see
+`dxmt-lost-wakeup.patch` for the change and the same in DXMT's source.
 
 You may replace any of these libraries with your own builds: they are ordinary files in
 `Contents/Resources/wine/lib`.

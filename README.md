@@ -206,7 +206,8 @@ fixes, file icons, the Altium Designer app, and that Altium's installer starts.
 **DXMT:** the app needs a DXMT build with Direct2D interop (DXMT PR 222, merged after v0.80). DXMT's
 CI builds expire, so the tested build of commit `0060b56d` is kept as an asset of this project's
 [`deps` release](https://github.com/Ali3fx/altium-launcher/releases/tag/deps);
-`packaging/fetch_dxmt.sh` downloads and hash-checks it. `--dxmt <dir>` uses another build.
+`packaging/fetch_dxmt.sh` downloads and hash-checks it, and `make_app.sh` changes one constant in
+it (`packaging/dxmt-lost-wakeup.patch`: Altium could hang at its splash screen). `--dxmt <dir>` uses another build.
 
 ### Releases
 

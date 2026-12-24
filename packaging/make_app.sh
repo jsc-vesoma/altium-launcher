@@ -78,6 +78,18 @@ for arch in x86_64-windows i386-windows; do
   done
 done
 cp "$dxmt/x86_64-unix/winemetal.so" "$L/x86_64-unix/winemetal.so"
+# A wait without a time limit in DXMT can miss its wake-up, and Altium then stays at its splash
+# screen: give it one of 100 ms (dxmt-lost-wakeup.patch). For the pinned build only.
+D3D11_SHA256=822e3d413b47395e2df86dd1670f8258813891382ccddfc584064803429751c1
+if [ "$(shasum -a 256 "$L/x86_64-windows/d3d11.dll" | cut -d' ' -f1)" = "$D3D11_SHA256" ]; then
+  # mov $INFINITE,%r8d  ->  mov $100,%r8d
+  /usr/bin/perl -0777 -pi -e 'substr($_, 0xb2fe3, 6) eq "\x41\xb8\xff\xff\xff\xff" or die "unexpected code in d3d11.dll\n";
+    substr($_, 0xb2fe3, 6) = "\x41\xb8\x64\x00\x00\x00"' "$L/x86_64-windows/d3d11.dll"
+  [ "$(cmp -l "$dxmt/x86_64-windows/d3d11.dll" "$L/x86_64-windows/d3d11.dll" | wc -l | tr -d ' ')" = 4 ] ||
+    { echo "d3d11.dll was not changed as intended" >&2; exit 1; }
+else
+  echo "warning: not the pinned DXMT build: Altium can hang at its splash screen (dxmt-lost-wakeup.patch)" >&2
+fi
 touch -t "$(date -r "$WINE_INF_TIME" +%Y%m%d%H%M.%S)" "$W/share/wine/wine.inf"
 # Wine's small loader program: the Altium Designer app Altium Launcher makes gets a copy of it, so
 # the running Altium belongs to that app; this one is the fallback for terminal starts.
@@ -116,7 +128,7 @@ copy_lic "$S/nettle-3.10.2/COPYINGv2" Nettle-GMP-COPYINGv2.txt
 copy_lic "$S/freetype-2.13.3/docs/FTL.TXT" FreeType-FTL.txt
 cp "$here/SOURCE.md" "$C/Resources/source/README.md"
 cp -R "$proj/patches" "$C/Resources/source/patches"
-cp "$proj/build/build_wine.sh" "$C/Resources/source/"
+cp "$proj/build/build_wine.sh" "$here/dxmt-lost-wakeup.patch" "$C/Resources/source/"
 
 # --- Info.plist ---------------------------------------------------------------------
 cat > "$C/Info.plist" <<PLIST

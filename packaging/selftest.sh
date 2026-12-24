@@ -40,6 +40,7 @@ check "environment reported ready"              "^prefix=ready"         "$E" sta
 mkdir -p "$P"; cp "$proj"/probes/*.exe "$P/" 2>/dev/null
 [ -f "$proj/spacemouse/build/tdx_test.exe" ] && cp "$proj/spacemouse/build/tdx_test.exe" "$P/"
 check "Direct3D 11 on Metal (DXMT), level 11"   "feature level b\."     run d3d11_probe.exe
+check "Direct3D 11 devices dropped at once (DXMT fix)" "CHURN OK"      run d3d11_churn_probe.exe 2000
 check "Direct2D into a Direct3D 11 texture"     "CORRECT"               run d2d_on_d3d11_probe.exe
 check "Direct2D on a swap chain (patch 6)"      "all steps passed"      run d2d_swapchain_probe.exe 10 gdi
 check "GDI drawing into Direct2D (patch 34)"    "GDI INTEROP OK"        run d2d_gdi_interop_probe.exe
