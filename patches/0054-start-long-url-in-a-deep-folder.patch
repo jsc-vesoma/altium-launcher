@@ -1,0 +1,37 @@
+start: Do not search for a file when the name with its folder is too long.
+
+Patch 1 checks the last component of a long URL only. The search puts the current directory
+in front of it, in a buffer of MAX_PATH: from Altium's own folder a sign-in link with a
+last component somewhat shorter than MAX_PATH, or with its length elsewhere, still wrote
+past the end. A result of GetFullPathName that did not fit was used as well.
+
+--- a/programs/start/start.c
++++ b/programs/start/start.c
+@@ -271,6 +271,7 @@
+     /* Copied from WCMD_run_program() in programs/cmd/wcmdmain.c */
+ 
+ #define MAXSTRING 8192
++#define MAX_EXTENSION 8   /* what is added to a name to look for it: ".*" or one of PATHEXT */
+ 
+     WCHAR  temp[MAX_PATH];
+     WCHAR  pathtosearch[MAXSTRING];
+@@ -299,7 +300,10 @@
+     } else {
+ 
+         /* Convert eg. ..\fred to include a directory by removing file part */
+-        GetFullPathNameW(firstParam, ARRAY_SIZE(pathtosearch), pathtosearch, NULL);
++        len = GetFullPathNameW(firstParam, ARRAY_SIZE(pathtosearch), pathtosearch, NULL);
++        /* Too long for the buffers below: a long URL, which gets the current directory in
++           front of it here, whether the length is in its last component or not. */
++        if (!len || len >= MAX_PATH) return FALSE;
+         lastSlash = wcsrchr(pathtosearch, '\\');
+         if (lastSlash && wcschr(lastSlash, '.') != NULL) extensionsupplied = TRUE;
+         /* A long URL (an OAuth sign-in link, say) is not a file to search for,
+@@ -364,6 +368,7 @@
+         GetFullPathNameW(temp, MAX_PATH, thisDir, NULL);
+ 
+         /* 1. If extension supplied, see if that file exists */
++        if (lstrlenW(thisDir) + 1 + lstrlenW(stemofsearch) + MAX_EXTENSION >= MAX_PATH) continue;
+         if (thisDir[lstrlenW(thisDir) - 1] != '\\') lstrcatW(thisDir, L"\\");
+         lstrcatW(thisDir, stemofsearch);
+         pos = &thisDir[lstrlenW(thisDir)]; /* Pos = end of name */

@@ -1,0 +1,88 @@
+win32u: Do not flush a cross-process paint surface under the USER lock.
+
+Patch 30 lets a process paint into a window of another process through a shared surface,
+as the browser processes of CefSharp and WebView2 do inside Altium Designer. A cached DC
+for such a window was flushed when it was dropped, which happens with the USER lock held
+(moving a child window, destroying one). The flush sends a message, and Wine ends a
+process that does so under the lock: "BUG: holding USER lock", then an assertion. It needs
+undelivered drawing from a second DC at that moment, so it was rare; seen once in a first
+start of Altium Designer Agile. ReleaseDC flushes already, so dropping a DC need not.
+
+Also: the new pointer was not initialised in a new DC entry, and not released with it; and
+the owner's handle to the shared memory was only closed if its window still existed, which
+it does not by then, so each closed page leaked its pixels in Altium's process.
+
+Checked by probes/cross_paint_lock_probe.c.
+
+--- a/dlls/win32u/dce.c
++++ b/dlls/win32u/dce.c
+@@ -736,6 +736,7 @@
+     struct window_surface header;
+     HANDLE      section;
+     HWND        parent;
++    DWORD       parent_pid;     /* the section handle is this process's, also once the window is gone */
+     BITMAPINFO  info;
+ };
+ 
+@@ -776,18 +777,17 @@
+     unsigned int status;
+     CLIENT_ID cid;
+     HANDLE h2;
+-    DWORD pid;
+ 
+     TRACE( "freeing %p\n", surface );
+     if (surface->section)
+     {
+-        get_window_thread( surface->parent, &pid );
+-        cid.UniqueProcess = ULongToHandle(pid);
++        cid.UniqueProcess = ULongToHandle(surface->parent_pid);
+         cid.UniqueThread  = 0;
+         status = NtOpenProcess( &parent_process, PROCESS_DUP_HANDLE, &attr, &cid );
+         if (status)
+         {
+-            ERR( "NtOpenProcess failed: %x\n", status );
++            /* the process has ended, and its handles with it */
++            WARN( "NtOpenProcess failed: %x\n", status );
+         }
+         else
+         {
+@@ -876,7 +876,8 @@
+ 
+     surface->parent = parent;
+ 
+-    get_window_thread( parent, &pid );
++    if (!get_window_thread( parent, &pid )) pid = 0;  /* the window is gone: opening fails below */
++    surface->parent_pid = pid;
+     cid.UniqueProcess = ULongToHandle(pid);
+     cid.UniqueThread  = 0;
+     status = NtOpenProcess( &parent_process, PROCESS_DUP_HANDLE, &attr, &cid );
+@@ -1152,9 +1153,12 @@
+ {
+     if (!dce->hwnd) return;  /* already released */
+ 
++    /* Not flushed here: the USER lock is held, and the flush sends a message to the window's
++     * owner, which Wine ends the process for. ReleaseDC has flushed what was drawn through
++     * this DC already; what another DC has drawn since goes out when that one is released,
++     * or with flush_window_surfaces(). */
+     if (dce->remote_surface)
+     {
+-        window_surface_flush( dce->remote_surface );
+         window_surface_release( dce->remote_surface );
+         dce->remote_surface = NULL;
+     }
+@@ -1202,6 +1206,7 @@
+     {
+         list_remove( &dce->entry );
+         if (dce->clip_rgn) NtGdiDeleteObjectApp( dce->clip_rgn );
++        if (dce->remote_surface) window_surface_release( dce->remote_surface );
+         free( dce );
+     }
+     user_unlock();
+@@ -1246,6 +1251,7 @@
+     dce->clip_rgn  = 0;
+     dce->flags     = 0;
+     dce->count     = 1;
++    dce->remote_surface = NULL;
+ 
+     set_dc_dce( dce->hdc, dce );
+     return dce;

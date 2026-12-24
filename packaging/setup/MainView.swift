@@ -67,7 +67,8 @@ struct MainView: View {
         switch model.screen {
         case .loading, .setup: return "Altium Launcher"
         case .working(.rosetta): return "Installing Rosetta"
-        case .working(.environment): return "Creating the Windows environment"
+        case .working(.environment):
+            return model.status.prefix == "missing" ? "Creating the Windows environment" : "Updating the Windows environment"
         case .working(.altium): return "Installing Altium Designer"
         case .problem(let step): return "\(step.title) didn’t finish"
         case .ready: return "Ready"
@@ -82,7 +83,9 @@ struct MainView: View {
         case .setup(.rosetta):
             return "Altium Designer on your Mac. Set up once, then it opens like any Mac app: no virtual machine, no Windows licence."
         case .setup(.environment):
-            return "Next, a private Windows environment for Altium. Nothing else on this Mac is changed."
+            return model.status.prefix == "missing"
+                ? "Next, a private Windows environment for Altium. Nothing else on this Mac is changed."
+                : "This version of Altium Launcher brings new settings for the Windows environment. Altium and your files stay."
         case .setup(.altium):
             return model.foundInstaller != nil
                 ? "Altium’s installer is in your \(model.foundInstaller!.deletingLastPathComponent().lastPathComponent) folder. Install it to finish."
@@ -121,7 +124,7 @@ struct MainView: View {
         case .setup(.rosetta):
             PrimaryButton(title: "Install Rosetta") { model.installRosetta() }
         case .setup(.environment):
-            PrimaryButton(title: "Create Windows Environment") { model.createEnvironment() }
+            PrimaryButton(title: model.status.prefix == "missing" ? "Create Windows Environment" : "Apply Settings") { model.createEnvironment() }
         case .setup(.altium):
             VStack(spacing: 12) {
                 if let found = model.foundInstaller {

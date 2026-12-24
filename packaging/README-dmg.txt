@@ -11,7 +11,8 @@ Install
    open System Settings > Privacy & Security, scroll down and click "Open Anyway".
 3. Follow the steps in the window: Rosetta, the Windows environment, then Altium.
    For the last one, Altium Launcher opens altium.com: sign in there and download the installer
-   (AltiumDesignerSetup....exe). Altium Launcher finds it in Downloads; Altium's own installer
+   (AltiumDesignerSetup....exe, AltiumDesignerAgileSetup.exe or AltiumDesignerDevelopSetup.exe,
+   depending on your licence). Altium Launcher finds it in Downloads; Altium's own installer
    then signs you in and downloads the program (several GB).
 4. Altium Launcher adds an "Altium Designer" app to Applications, with Altium's own icon. Open
    Altium from there, Launchpad or the Dock, like any app.

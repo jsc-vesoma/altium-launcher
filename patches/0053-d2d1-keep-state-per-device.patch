@@ -1,0 +1,74 @@
+d2d1: Keep the swapped-in state per Direct3D device.
+
+Patch 21 leaves a context's state swapped in until another Direct2D context draws, with one
+owner for the whole process. A thread that drew with one device then swapped the state of
+another device's immediate context, which that one's thread may be using at that moment;
+immediate contexts are not thread safe. Contexts of different devices are now independent,
+as they are without patch 21 and on Windows.
+
+--- a/dlls/d2d1/d2d1_private.h
++++ b/dlls/d2d1/d2d1_private.h
+@@ -190,8 +190,9 @@
+     ID3DDeviceContextState *d3d_state;
+     /* While this context "owns" the device's immediate context its private state is
+      * left swapped in between draws, see d2d_device_context_enter_state(). */
+-    ID3D11DeviceContext1 *d3d_context;
++    ID3D11DeviceContext1 *d3d_context;      /* set while this context's state is swapped in */
+     ID3DDeviceContextState *d3d_prev_state;
++    struct list state_entry;                /* in d2d_state_owners meanwhile */
+     /* Vertex and index data of the primitives is appended to two dynamic buffers
+      * instead of creating a pair of buffers for every primitive. */
+     struct
+--- a/dlls/d2d1/device.c
++++ b/dlls/d2d1/device.c
+@@ -155,7 +155,10 @@
+       0, 0, { (DWORD_PTR)(__FILE__ ": d2d_state_cs") }
+ };
+ static CRITICAL_SECTION d2d_state_cs = { &d2d_state_cs_debug, -1, 0, 0, 0, 0 };
+-static struct d2d_device_context *d2d_state_owner;
++/* The contexts whose state is swapped in, one for each Direct3D device at most. Devices are
++ * independent of each other: a thread that draws with one must not touch the immediate
++ * context of another, which its own thread may be using. */
++static struct list d2d_state_owners = LIST_INIT(d2d_state_owners);
+ static int d2d_batching = -1;
+ 
+ static BOOL d2d_batching_enabled(void)
+@@ -172,18 +175,25 @@
+     ID3D11DeviceContext1_Release(context->d3d_context);
+     context->d3d_prev_state = NULL;
+     context->d3d_context = NULL;
+-    d2d_state_owner = NULL;
++    list_remove(&context->state_entry);
+ }
+ 
+ /* d2d_state_cs must be held. Returns the immediate context with this context's state active. */
+ static ID3D11DeviceContext1 *d2d_device_context_enter_state_locked(struct d2d_device_context *context)
+ {
+-    if (d2d_state_owner != context)
++    if (!context->d3d_context)
+     {
+-        if (d2d_state_owner) d2d_device_context_leave_state_locked(d2d_state_owner);
++        struct d2d_device_context *owner;
++
++        LIST_FOR_EACH_ENTRY(owner, &d2d_state_owners, struct d2d_device_context, state_entry)
++        {
++            if (owner->d3d_device != context->d3d_device) continue;
++            d2d_device_context_leave_state_locked(owner);
++            break;
++        }
+         ID3D11Device1_GetImmediateContext1(context->d3d_device, &context->d3d_context);
+         ID3D11DeviceContext1_SwapDeviceContextState(context->d3d_context, context->d3d_state, &context->d3d_prev_state);
+-        d2d_state_owner = context;
++        list_add_head(&d2d_state_owners, &context->state_entry);
+     }
+     return context->d3d_context;
+ }
+@@ -192,7 +202,7 @@
+ static void d2d_device_context_leave_state(struct d2d_device_context *context)
+ {
+     EnterCriticalSection(&d2d_state_cs);
+-    if (d2d_state_owner == context) d2d_device_context_leave_state_locked(context);
++    if (context->d3d_context) d2d_device_context_leave_state_locked(context);
+     LeaveCriticalSection(&d2d_state_cs);
+ }
+ 

@@ -2,7 +2,50 @@
 
 All notable changes to Altium Launcher. Versions follow [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [1.1.3.1] - 2026-12-24
+
+Build of the jsc-vesoma fork, on top of 1.1.3.
+
+### Fixed
+
+- **Altium stayed at its splash screen** ("Starting GUI manager") now and then (1 of 7 starts
+  in a test, with 1.1.2 as well; none of 25 since): DXMT
+  could miss the wake-up that ends the worker threads of a Direct3D device dropped as soon as it
+  was made (`packaging/dxmt-lost-wakeup.patch`).
+- **Altium Designer Agile**: its folder and registry key are called "Altium Designer Agile {GUID}",
+  so the launcher never switched it to its bundled browser (blank Home page), and its
+  `AltiumDesignerAgileSetup….exe` was not found in Downloads.
+- **Altium's own update** closed Altium and then did nothing: it runs as `Installer.Exe` from a
+  temporary folder, a name the launcher did not know, so the clean-up after Altium ended it within
+  seconds. The launcher also waits now until no installer has been seen for about ten seconds, for
+  one that ends and starts a newer copy of itself.
+- **Existing environments** get the browser setting for Altium Designer Agile as well: it was only
+  applied by an installation or by Re-apply Settings.
+- **Applying settings never ended** while any other Windows program ran in the environment, and
+  Altium then did not start after an update of the launcher.
+- Applying the settings of a new launcher version no longer resets the display scaling, and the
+  window does it by itself.
+- **Browser processes ended by Wine** now and then ("BUG: holding USER lock"), leaving Altium's web
+  pages blank (patch 48).
+- **A window taller than the screen hung Altium** (patch 49).
+- A deadlock and a stale pointer when a document closes while another view draws (patch 50), heap
+  damage and unlimited growth in the glyph cache (patch 51), lists that looked frozen while they
+  were filled (patch 52), Direct2D drawing from several threads (patch 53), and long sign-in links
+  opened from a deep folder (patch 54).
+- Several installed versions: the newest build is opened (`ADAgile` always won over `AD27`). An
+  Altium installed in another folder than the default one is found.
+- If the Altium Designer app cannot be replaced, the old one stays.
+- Update checks look at the project a build comes from, so a fork's build does not offer releases
+  without its fixes.
+
+## [1.1.3] - 2026-12-24
+
+### Fixed
+
+- **Altium closed when a schematic was zoomed far in.** Wine's Direct2D draws a line of text from
+  one texture covering the whole line at the current zoom; past 16384 pixels DXMT handed the
+  request to Metal, which ended the process. Such text is now filled from its outlines, and an
+  oversized bitmap is refused with Direct2D's own error (patch 47). The self-test covers it.
 
 ### Added
 
@@ -14,16 +57,6 @@ All notable changes to Altium Launcher. Versions follow [Semantic Versioning](ht
 - The README's idle figure is now measured on 1.1.2: Altium uses 20–30 % of one core and the Wine
   server about 15 %, depending on what is open. A start that stopped at an empty main window,
   seen once while measuring, is listed under known gaps.
-
-### Fixed
-
-- **Altium Designer Agile**: its folder and registry key are called "Altium Designer Agile {GUID}",
-  so the launcher never switched it to its bundled browser (blank Home page), and its
-  `AltiumDesignerAgileSetup….exe` was not found in Downloads.
-- **Altium's own update** closed Altium and then did nothing: it runs as `Installer.Exe` from a
-  temporary folder, a name the launcher did not know, so the clean-up after Altium ended it within
-  seconds. The launcher also waits now until no installer has been seen for about ten seconds, for
-  one that ends and starts a newer copy of itself.
 
 ## [1.1.2] - 2026-12-23
 
@@ -160,6 +193,7 @@ Builds before 1.0 were called Lumen. On first start Altium Launcher moves their 
 `~/Library/Application Support/Lumen` to `~/Library/Application Support/Altium Launcher` (and the
 logs likewise) and remakes the Altium Designer app. Move the old Lumen app to the Trash.
 
+[1.1.3]: https://github.com/Ali3fx/altium-launcher/releases/tag/v1.1.3
 [1.1.2]: https://github.com/Ali3fx/altium-launcher/releases/tag/v1.1.2
 [1.1.1]: https://github.com/Ali3fx/altium-launcher/releases/tag/v1.1.1
 [1.1.0]: https://github.com/Ali3fx/altium-launcher/releases/tag/v1.1.0

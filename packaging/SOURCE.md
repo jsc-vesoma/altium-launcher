@@ -1,8 +1,9 @@
 # Source of the Wine inside this app
 
 Altium Launcher's own source, including every patch, is at
-https://github.com/Ali3fx/altium-launcher (each release is a tag there). Each release also
-offers the exact third-party sources listed below as one archive.
+https://github.com/jsc-vesoma/altium-launcher, a fork of
+https://github.com/Ali3fx/altium-launcher. The patches this build was made with are in
+`patches/` here, and the exact third-party sources are listed below.
 
 The Wine in `Contents/Resources/wine` is free software (LGPL 2.1 or later). It is built
 from the source CodeWeavers publishes for CrossOver 26.3 with the patches in `patches/`
@@ -21,8 +22,10 @@ The script downloads and hash-checks its inputs:
 | wine-mono 10.4.1 | https://github.com/wine-mono/wine-mono/releases |
 
 Direct3D 10/11 comes from DXMT (https://github.com/3Shain/dxmt, LGPL 2.1 or later), the
-project's own build of commit 0060b56d03e841f345dd6c261342b43a8cf8ad4a, unmodified:
-`d3d11.dll`, `dxgi.dll`, `d3d10core.dll`, `winemetal.dll`, `winemetal.so`.
+project's own build of commit 0060b56d03e841f345dd6c261342b43a8cf8ad4a:
+`d3d11.dll`, `dxgi.dll`, `d3d10core.dll`, `winemetal.dll`, `winemetal.so`. They are unmodified
+except for one constant in the x86_64 `d3d11.dll`, changed on 24 December 2026; see
+`dxmt-lost-wakeup.patch` for the change and the same in DXMT's source.
 
 You may replace any of these libraries with your own builds: they are ordinary files in
 `Contents/Resources/wine/lib`.

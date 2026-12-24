@@ -8,7 +8,10 @@ import Foundation
 
 @MainActor
 enum Updates {
-    nonisolated static let repository = "Ali3fx/altium-launcher"
+    /// Where this build comes from (make_app.sh writes it into Info.plist). A fork's build
+    /// must not offer the original project's releases: they may lack what the fork fixed.
+    nonisolated static let repository = Bundle.main.object(forInfoDictionaryKey: "AltiumLauncherRepository") as? String
+        ?? "Ali3fx/altium-launcher"
     nonisolated static let projectPage = URL(string: "https://github.com/\(repository)")!
     /// The author's Buy Me a Coffee page (SupportCard, About, the app menu).
     nonisolated static let supportPage = URL(string: "https://buymeacoffee.com/ali3fx")!

@@ -29,7 +29,7 @@ fails=0
 check() {   # name, text expected in the output (grep -E), command...
   local name="$1" want="$2" out; shift 2
   out="$("$@" 2>&1)"
-  if printf '%s\n' "$out" | grep -a -E -q -- "$want"; then echo "ok    $name"
+  if grep -a -E -q -- "$want" <<<"$out"; then echo "ok    $name"
   else echo "FAIL  $name"; printf '%s\n' "$out" | tail -5 | sed 's/^/        /'; fails=$((fails + 1)); fi
 }
 P="$ALTIUM_LAUNCHER_HOME/prefix/drive_c/probes"
@@ -40,10 +40,12 @@ check "environment reported ready"              "^prefix=ready"         "$E" sta
 mkdir -p "$P"; cp "$proj"/probes/*.exe "$P/" 2>/dev/null
 [ -f "$proj/spacemouse/build/tdx_test.exe" ] && cp "$proj/spacemouse/build/tdx_test.exe" "$P/"
 check "Direct3D 11 on Metal (DXMT), level 11"   "feature level b\."     run d3d11_probe.exe
+check "Direct3D 11 devices dropped at once (DXMT fix)" "CHURN OK"      run d3d11_churn_probe.exe 2000
 check "Direct2D into a Direct3D 11 texture"     "CORRECT"               run d2d_on_d3d11_probe.exe
 check "Direct2D on a swap chain (patch 6)"      "all steps passed"      run d2d_swapchain_probe.exe 10 gdi
 check "GDI drawing into Direct2D (patch 34)"    "GDI INTEROP OK"        run d2d_gdi_interop_probe.exe
 check "Direct2D arcs (patch 37)"                 "ARC OK"                run d2d_arc_probe.exe
+check "Direct2D text under a large zoom (patch 47)" "BIG TEXT OK"       run d2d_bigtext_probe.exe scale=150 repeat=3
 check "icon for a file without extension (patch 38)" "ICON OK"          run assoc_icon_probe.exe
 check "RSA decryption without padding (patch 5)" "plaintext MATCHES"    run bcrypt_rsa_raw_probe.exe
 check "short network-adapter list (patch 15)"   "^[1-4] adapters"       run adapters_probe.exe
@@ -53,8 +55,15 @@ check "SpaceMouse library loads"                "create Device: 00000000" run td
 check "SpaceMouse support off"                  "is off"                "$E" spacemouse off
 check "panel sliding over Direct3D leaves no strips (patch 28)" "D3D view hidden, before repaint: 0 blue" run slide_probe.exe 20 30 2
 check "painting into another process's window (patch 30)" "100% red" run cross_paint_probe.exe
+check "painting there while moving a child window (patch 48)" "PAINT LOCK OK" run cross_paint_lock_probe.exe
+check "window taller than the screen (patch 49)" "TALL WINDOW OK"      run tall_window_probe.exe
+check "glyphs drawn smoothed and aliased (patch 51)" "GLYPH MODES OK"  run glyph_modes_probe.exe
 check "focus leaves a destroyed hidden window (patch 33)" "DESTROY FOCUS OK" run destroy_focus_probe.exe
 check "display scaling switch"                  "^scale=1"              /bin/sh -c "'$E' display 1 >/dev/null; '$E' status"
+# another Windows program in the environment must not hold up applying the settings
+check "settings apply while another program runs" "environment is ready" /bin/sh -c "
+  '$E' run cmd /c 'ping -n 90 127.0.0.1 >nul' >/dev/null 2>&1 &
+  sleep 4; '$E' prefix & p=\$!; ( sleep 60; kill \$p ) 2>/dev/null & wait \$p; '$E' stop >/dev/null"
 check "Mac shortcuts switch"                    "^shortcuts=mac"        /bin/sh -c "'$E' shortcuts mac >/dev/null; '$E' status"
 [ "$windows" = 1 ] || "$E" shortcuts windows >/dev/null    # the window tests below use them first
 check "separate Altium Designer app (own name, Altium Launcher's Wine)" "altium_app_state=current" /bin/sh -c "
@@ -69,6 +78,10 @@ if [ "$windows" = 1 ]; then
   fi
   ln -sfn "$ALTIUM_LAUNCHER_HOME/prefix" "$BUILDROOT/prefixes/selftest"
   "$E" display 2 >/dev/null
+  # edge_resize_test.sh reads the scale from user.reg, which Wine writes every half minute
+  for _ in $(seq 1 45); do
+    grep -q '^"RetinaMode"="y"' "$ALTIUM_LAUNCHER_HOME/prefix/user.reg" && break; sleep 1
+  done
   # focus moves to the Finder and back while the probe polls keys (patch 31)
   check "no window messages inside GetAsyncKeyState (patch 31)" "messages inside GetAsyncKeyState: 0 " /bin/sh -c "
     ( cd '$P' && WINE_MAC_TEST_MOUSE='$BUILDROOT/gaks-mouse.txt' '$E' run 'C:\\probes\\gaks_probe.exe' 12 > '$BUILDROOT/gaks.out' 2>&1 & )

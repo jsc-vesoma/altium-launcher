@@ -1,0 +1,31 @@
+dxmt: Do not lose the wake-up that ends the workers of a dropped device.
+
+~task_scheduler() sets "destroyed" and wakes the workers without holding their mutex. A worker
+that has just looked at "destroyed" and is about to sleep misses both, and join() waits for
+good. It takes a device that is made and dropped at once: Altium Designer does that several
+times while it says "Starting GUI manager", and about one start in seven stayed there.
+
+The app contains DXMT's own build of commit 0060b56d with this change made in the finished
+x86_64 d3d11.dll by make_app.sh (building DXMT needs Xcode's Metal compiler): the wait is
+compiled to one SleepConditionVariableSRW() with the timeout as a constant, INFINITE there and
+100 ms here. The worker looks at its conditions again after each wait, so waking up for
+nothing is harmless. The i386 d3d11.dll is as it was: Altium Designer is a 64-bit program.
+This is the same change in the source. (Setting "destroyed" with the
+mutex held would be the fix to make in DXMT itself.)
+
+Checked by probes/d3d11_churn_probe.c.
+
+--- a/src/dxmt/dxmt_tasks.hpp
++++ b/src/dxmt/dxmt_tasks.hpp
+@@ -79,9 +79,8 @@
+       std::unique_lock<dxmt::mutex> lock(worker_mutex_);
+ 
+       if (task_queue_.empty() && task_continuation_queue_.empty()) {
+-        worker_cond_.wait(lock, [this]() {
+-          return task_queue_.size() || task_continuation_queue_.size() || destroyed.load();
+-        });
++        while (!(task_queue_.size() || task_continuation_queue_.size() || destroyed.load()))
++          worker_cond_.wait_for(lock, std::chrono::milliseconds(100));
+       }
+ 
+       if (!task_continuation_queue_.empty()) {
